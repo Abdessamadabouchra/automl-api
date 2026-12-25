@@ -1,0 +1,72 @@
+# TP en local avec Docker Desktop.
+#   docker compose up -d --build            API + PostgreSQL, sur http://localhost:8000/docs
+#   docker compose run --rm simulation      lance 20 essais AutoML
+#   docker compose run --rm tests           lance les tests
+name: automl-tp
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: automl
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: automl
+    volumes:
+      - donnees:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U automl -d automl"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    # Rechargement automatique : modifiez app/, l'API redémarre seule.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
+    environment:
+      DATABASE_URL: postgresql://automl:local@db:5432/automl
+      API_KEY: ${API_KEY:-cle-locale}
+    volumes:
+      - ./app:/srv/app:ro
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  simulation:
+    profiles: [outils]
+    build: &outils
+      context: .
+      dockerfile_inline: |
+        FROM python:3.13-slim
+        WORKDIR /srv
+        ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+        COPY requirements*.txt ./
+        RUN pip install --no-cache-dir -r requirements-dev.txt
+    image: automl-tp-outils
+    command: python simulate.py --trials 20
+    environment:
+      API_URL: ${API_URL:-http://api:8000}
+      API_KEY: ${API_KEY:-cle-locale}
+    volumes:
+      - .:/srv:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+  tests:
+    profiles: [outils]
+    build: *outils
+    image: automl-tp-outils
+    command: python -m pytest -p no:cacheprovider
+    volumes:
+      - .:/srv:ro
+
+volumes:
+  donnees:
