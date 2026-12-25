@@ -156,6 +156,17 @@ git push -u origin main
 
 Ouvrez `https://VOTRE-SERVICE.onrender.com/health` : vous devez voir `{"status":"ok"}`.
 
+### B3 bis. Variante : publier l'API sur Vercel
+
+À utiliser à la place de B3 si Render demande une carte bancaire. La configuration est dans `vercel.json`.
+
+1. Connectez-vous sur https://vercel.com avec votre compte GitHub (offre **Hobby**).
+2. Choisissez **Add New > Project**, puis importez votre dépôt.
+3. Dans **Environment Variables**, ajoutez `DATABASE_URL` (chaîne Neon) et `API_KEY` (longue valeur aléatoire, à conserver).
+4. Cliquez sur **Deploy**, puis copiez l'adresse publique, de la forme `https://VOTRE-PROJET.vercel.app`.
+
+Dans les étapes B4 et B5, remplacez l'adresse Render par cette adresse. Vercel refuse les envois de plus de 4,5 Mo : les modèles ONNX doivent rester en dessous.
+
 ### B4. Envoyer vos simulations vers l'API publique
 
 Sur votre ordinateur, sur une seule ligne, avec votre adresse et votre clé :
